@@ -1,0 +1,596 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 12 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidDateString(value) {
+      return value is string && value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateString(value) {
+      return value is string && (value == '' || (value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function albumData(albumId) {
+      return get(/databases/$(database)/documents/albums/$(albumId)).data;
+    }
+
+    function isAlbumMember(albumId) {
+      let data = albumData(albumId);
+      return isSignedIn() && (data.ownerUid == request.auth.uid || data.partnerUid == request.auth.uid);
+    }
+
+    function isAlbumOwner(albumId) {
+      return isSignedIn() && albumData(albumId).ownerUid == request.auth.uid;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.albumId is string && data.albumId.size() <= 128 &&
+             (!('bgThemeId' in data) || (data.bgThemeId is string && data.bgThemeId.size() >= 1 && data.bgThemeId.size() <= 40)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSpecialDate(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.day is int && data.day >= 1 && data.day <= 31 &&
+             data.month is int && data.month >= 1 && data.month <= 12 &&
+             data.year is int && (data.year == 0 || (data.year >= 1900 && data.year <= 2100)) &&
+             data.emoji is string && data.emoji.size() >= 1 && data.emoji.size() <= 16 &&
+             data.repeatYearly is bool &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSavedBook(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             isValidDateString(data.anniversaryDate) &&
+             isValidCode(data.inviteCode) &&
+             data.role in ['owner', 'partner'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInviteCode(data) {
+      return isValidId(data.albumId) &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAlbum(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             isValidDateString(data.anniversaryDate) &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.partnerUid is string && data.partnerUid.size() <= 128 &&
+             data.ownerNickname is string && data.ownerNickname.size() >= 1 && data.ownerNickname.size() <= 30 &&
+             data.partnerNickname is string && data.partnerNickname.size() >= 1 && data.partnerNickname.size() <= 30 &&
+             isValidCode(data.inviteCode) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMember(data) {
+      return data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.role in ['owner', 'partner'] &&
+             data.joinedWithCode is string && data.joinedWithCode.size() <= 12 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidImageDataUrl(value, maxLen) {
+      return value is string &&
+             value.size() >= 24 &&
+             value.size() <= maxLen &&
+             (
+               value[0:23] == 'data:image/jpeg;base64,' ||
+               value[0:23] == 'data:image/webp;base64,' ||
+               value[0:22] == 'data:image/png;base64,'
+             );
+    }
+
+    function isValidMemory(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.caption is string && data.caption.size() <= 1000 &&
+             (!('day' in data) || (data.day is int && data.day >= 0 && data.day <= 31)) &&
+             data.month is int && data.month >= 1 && data.month <= 12 &&
+             data.year is int && data.year >= 1990 && data.year <= 2100 &&
+             data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 40 &&
+             data.favorite is bool &&
+             (!('reactions' in data) || (data.reactions is map && data.reactions.size() <= 4)) &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             isValidImageDataUrl(data.thumbDataUrl, 300000) &&
+             (!('isTimeCapsule' in data) || data.isTimeCapsule is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComment(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPhotoMime(mime) {
+      return mime in ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+    }
+
+    function isValidPhotoData(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             (
+               // Legacy single-document base64 data URL
+               (('imageDataUrl' in data) && isValidImageDataUrl(data.imageDataUrl, 980000)) ||
+               // Chunked lossless original manifest
+               (
+                 ('chunkCount' in data) && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 40 &&
+                 ('mimeType' in data) && isValidPhotoMime(data.mimeType) &&
+                 ('originalSize' in data) && data.originalSize is int && data.originalSize >= 1 && data.originalSize <= 16000000
+               )
+             );
+    }
+
+    function isValidPhotoChunk(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.index is int && data.index >= 0 && data.index < 40 &&
+             data.data is string && data.data.size() >= 1 && data.data.size() <= 760000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStreak(data) {
+      return data.count is int && data.count >= 0 && data.count <= 100000 &&
+             data.longest is int && data.longest >= 0 && data.longest <= 100000 &&
+             isValidOptionalDateString(data.lastCompletedDate) &&
+             isValidOptionalDateString(data.ownerLastDate) &&
+             isValidOptionalDateString(data.partnerLastDate) &&
+             data.recentDates is list && data.recentDates.size() <= 7 &&
+             (data.recentDates.size() == 0 || isValidDateString(data.recentDates[0])) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuizScore(data) {
+      return data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100000 &&
+             data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 1000 &&
+             data.totalPlayed is int && data.totalPlayed >= 0 && data.totalPlayed <= 100000 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBucketItem(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.note is string && data.note.size() <= 400 &&
+             data.category in ['travel', 'food', 'date', 'milestone', 'home', 'fun'] &&
+             data.emoji is string && data.emoji.size() >= 1 && data.emoji.size() <= 16 &&
+             data.completed is bool &&
+             isValidOptionalDateString(data.completedDate) &&
+             data.linkedMemoryId is string && data.linkedMemoryId.size() <= 128 &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWidgetNote(data) {
+      return data.message is string && data.message.size() <= 220 &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+             data.photoDataUrl is string &&
+             (data.photoDataUrl == '' || isValidImageDataUrl(data.photoDataUrl, 260000)) &&
+             data.mode in ['note', 'memory'] &&
+             (!('reactionEmoji' in data) || (data.reactionEmoji is string && data.reactionEmoji.size() <= 16)) &&
+             (!('reactedByUid' in data) || (data.reactedByUid is string && data.reactedByUid.size() <= 128)) &&
+             (!('reactedByName' in data) || (data.reactedByName is string && data.reactedByName.size() <= 40)) &&
+             (!('reactedAtMs' in data) || (data.reactedAtMs is int && data.reactedAtMs >= 0)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyChallenge(data) {
+      return data.promptId is int && data.promptId >= 1 && data.promptId <= 1000 &&
+             data.promptTitle is string && data.promptTitle.size() >= 1 && data.promptTitle.size() <= 120 &&
+             data.promptEmoji is string && data.promptEmoji.size() >= 1 && data.promptEmoji.size() <= 16 &&
+             data.ownerPhotoDataUrl is string &&
+             (data.ownerPhotoDataUrl == '' || isValidImageDataUrl(data.ownerPhotoDataUrl, 260000)) &&
+             data.ownerCaption is string && data.ownerCaption.size() <= 200 &&
+             data.ownerSubmittedAt is int && data.ownerSubmittedAt >= 0 &&
+             data.partnerPhotoDataUrl is string &&
+             (data.partnerPhotoDataUrl == '' || isValidImageDataUrl(data.partnerPhotoDataUrl, 260000)) &&
+             data.partnerCaption is string && data.partnerCaption.size() <= 200 &&
+             data.partnerSubmittedAt is int && data.partnerSubmittedAt >= 0 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    // User profile (tracks last opened albumId)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().keys().hasAll(['uid', 'albumId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'albumId', 'bgThemeId', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['albumId', 'bgThemeId', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // Saved books list per user
+      match /books/{albumId} {
+        allow get: if isSignedIn() && isValidId(albumId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && isValidId(albumId) && request.auth.uid == userId &&
+                         isValidSavedBook(incoming()) &&
+                         incoming().keys().hasAll(['title', 'anniversaryDate', 'inviteCode', 'role', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'anniversaryDate', 'inviteCode', 'role', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(albumId) && request.auth.uid == userId &&
+                         isValidSavedBook(incoming()) &&
+                         incoming().role == existing().role &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'anniversaryDate', 'inviteCode', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(albumId) && request.auth.uid == userId;
+      }
+    }
+
+    // Invite codes lookup (single doc get only; no enumeration)
+    match /inviteCodes/{code} {
+      allow get: if isSignedIn() && isValidCode(code);
+      allow create: if isSignedIn() && isValidCode(code) &&
+                       isValidInviteCode(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['albumId', 'ownerUid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['albumId', 'ownerUid', 'createdAt']) &&
+                       getAfter(/databases/$(database)/documents/albums/$(incoming().albumId)).data.ownerUid == request.auth.uid;
+      allow delete: if isSignedIn() && isValidCode(code) && existing().ownerUid == request.auth.uid;
+    }
+
+    // Couple albums (max 2 Google accounts: ownerUid + partnerUid)
+    match /albums/{albumId} {
+      allow get: if isSignedIn() && isValidId(albumId) &&
+                    (existing().ownerUid == request.auth.uid ||
+                     existing().partnerUid == request.auth.uid ||
+                     existing().partnerUid == '');
+      allow create: if isSignedIn() && isValidId(albumId) &&
+                       isValidAlbum(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().partnerUid == '' &&
+                       incoming().keys().hasAll([
+                         'title', 'anniversaryDate', 'ownerUid', 'partnerUid',
+                         'ownerNickname', 'partnerNickname', 'inviteCode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'anniversaryDate', 'ownerUid', 'partnerUid',
+                         'ownerNickname', 'partnerNickname', 'inviteCode',
+                         'createdAt', 'updatedAt'
+                       ]);
+      allow update: if isSignedIn() && isValidId(albumId) &&
+                       isValidAlbum(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Owner edits album details or rotates invite code
+                         (existing().ownerUid == request.auth.uid &&
+                          incoming().partnerUid == existing().partnerUid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'title', 'anniversaryDate', 'ownerNickname', 'partnerNickname',
+                            'inviteCode', 'updatedAt'
+                          ])) ||
+                         // Partner joins an empty partner slot
+                         (existing().partnerUid == '' &&
+                          existing().ownerUid != request.auth.uid &&
+                          incoming().partnerUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['partnerUid', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(albumId) && existing().ownerUid == request.auth.uid;
+
+      // Membership metadata
+      match /members/{memberUid} {
+        allow get: if isSignedIn() && isValidId(albumId) && isValidId(memberUid) &&
+                      (request.auth.uid == memberUid || isAlbumMember(albumId));
+        allow create: if isSignedIn() && isValidId(albumId) && isValidId(memberUid) &&
+                         request.auth.uid == memberUid &&
+                         isValidMember(incoming()) &&
+                         incoming().keys().hasAll(['displayName', 'role', 'joinedWithCode', 'createdAt']) &&
+                         incoming().keys().hasOnly(['displayName', 'role', 'joinedWithCode', 'createdAt']) &&
+                         (
+                           (incoming().role == 'owner' &&
+                            getAfter(/databases/$(database)/documents/albums/$(albumId)).data.ownerUid == request.auth.uid) ||
+                           (incoming().role == 'partner' &&
+                            getAfter(/databases/$(database)/documents/albums/$(albumId)).data.partnerUid == request.auth.uid)
+                         );
+        allow update: if isSignedIn() && isValidId(albumId) && isValidId(memberUid) &&
+                         request.auth.uid == memberUid &&
+                         isValidMember(incoming()) &&
+                         incoming().role == existing().role &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'joinedWithCode']);
+      }
+
+      // Memories metadata + thumbnail
+      match /memories/{memoryId} {
+        allow get: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isAlbumMember(albumId);
+        allow list: if isSignedIn() && isValidId(albumId) && isAlbumMember(albumId);
+        allow create: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) &&
+                         isValidMemory(incoming()) &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'title', 'caption', 'month', 'year', 'uploadedBy',
+                           'favorite', 'authorUid', 'thumbDataUrl', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'title', 'caption', 'day', 'month', 'year', 'uploadedBy',
+                           'favorite', 'reactions', 'authorUid', 'thumbDataUrl', 'isTimeCapsule',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isAlbumMember(albumId);
+        allow update: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) &&
+                         isValidMemory(incoming()) &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'caption', 'day', 'month', 'year', 'uploadedBy',
+                           'favorite', 'reactions', 'isTimeCapsule', 'updatedAt'
+                         ]) &&
+                         isAlbumMember(albumId);
+        allow delete: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isAlbumMember(albumId);
+
+        // Partner comments on each memory
+        match /comments/{commentId} {
+          allow get: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isValidId(commentId) && isAlbumMember(albumId);
+          allow list: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isAlbumMember(albumId);
+          allow create: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isValidId(commentId) &&
+                           isValidComment(incoming()) &&
+                           incoming().authorUid == request.auth.uid &&
+                           incoming().keys().hasAll(['authorUid', 'authorName', 'text', 'createdAt']) &&
+                           incoming().keys().hasOnly(['authorUid', 'authorName', 'text', 'createdAt']) &&
+                           isAlbumMember(albumId);
+          allow delete: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isValidId(commentId) && isAlbumMember(albumId);
+        }
+      }
+
+      // Full-resolution photos (legacy single doc OR chunked original manifest)
+      match /photoData/{memoryId} {
+        allow get: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isAlbumMember(albumId);
+        allow create: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) &&
+                         isValidPhotoData(incoming()) &&
+                         incoming().authorUid == request.auth.uid &&
+                         (
+                           (incoming().keys().hasAll(['authorUid', 'imageDataUrl', 'createdAt']) &&
+                            incoming().keys().hasOnly(['authorUid', 'imageDataUrl', 'createdAt'])) ||
+                           (incoming().keys().hasAll(['authorUid', 'chunkCount', 'mimeType', 'originalSize', 'createdAt']) &&
+                            incoming().keys().hasOnly(['authorUid', 'chunkCount', 'mimeType', 'originalSize', 'createdAt']))
+                         ) &&
+                         isAlbumMember(albumId);
+        allow delete: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isAlbumMember(albumId);
+
+        // Lossless original byte chunks (base64 pieces under 760KB each)
+        match /chunks/{chunkId} {
+          allow get: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isValidId(chunkId) && isAlbumMember(albumId);
+          allow list: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isAlbumMember(albumId);
+          allow create: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isValidId(chunkId) &&
+                           isValidPhotoChunk(incoming()) &&
+                           incoming().authorUid == request.auth.uid &&
+                           incoming().keys().hasAll(['authorUid', 'index', 'data', 'createdAt']) &&
+                           incoming().keys().hasOnly(['authorUid', 'index', 'data', 'createdAt']) &&
+                           isAlbumMember(albumId);
+          allow delete: if isSignedIn() && isValidId(albumId) && isValidId(memoryId) && isValidId(chunkId) && isAlbumMember(albumId);
+        }
+      }
+
+      // Daily duo upload streak state
+      match /streak/current {
+        allow get: if isSignedIn() && isValidId(albumId) && isAlbumMember(albumId);
+        allow create: if isSignedIn() && isValidId(albumId) &&
+                         isValidStreak(incoming()) &&
+                         incoming().keys().hasAll([
+                           'count', 'longest', 'lastCompletedDate', 'ownerLastDate',
+                           'partnerLastDate', 'recentDates', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'count', 'longest', 'lastCompletedDate', 'ownerLastDate',
+                           'partnerLastDate', 'recentDates', 'updatedAt'
+                         ]) &&
+                         isAlbumMember(albumId);
+        allow update: if isSignedIn() && isValidId(albumId) &&
+                         isValidStreak(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'count', 'longest', 'lastCompletedDate', 'ownerLastDate',
+                           'partnerLastDate', 'recentDates', 'updatedAt'
+                         ]) &&
+                         isAlbumMember(albumId);
+        allow delete: if isSignedIn() && isValidId(albumId) && isAlbumOwner(albumId);
+      }
+
+      // Couple special dates & countdowns
+      match /specialDates/{dateId} {
+        allow get: if isSignedIn() && isValidId(albumId) && isValidId(dateId) && isAlbumMember(albumId);
+        allow list: if isSignedIn() && isValidId(albumId) && isAlbumMember(albumId);
+        allow create: if isSignedIn() && isValidId(albumId) && isValidId(dateId) &&
+                         isValidSpecialDate(incoming()) &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'day', 'month', 'year', 'emoji', 'repeatYearly', 'authorUid', 'createdAt']) &&
+                         incoming().keys().hasOnly(['title', 'day', 'month', 'year', 'emoji', 'repeatYearly', 'authorUid', 'createdAt']) &&
+                         isAlbumMember(albumId);
+        allow delete: if isSignedIn() && isValidId(albumId) && isValidId(dateId) && isAlbumMember(albumId);
+      }
+
+      // Tebak Kenangan couple quiz high scores (one doc per member UID)
+      match /quizScores/{scoreUid} {
+        allow get: if isSignedIn() && isValidId(albumId) && isValidId(scoreUid) && isAlbumMember(albumId);
+        allow list: if isSignedIn() && isValidId(albumId) && isAlbumMember(albumId);
+        allow create: if isSignedIn() && isValidId(albumId) && isValidId(scoreUid) &&
+                         scoreUid == request.auth.uid &&
+                         isValidQuizScore(incoming()) &&
+                         incoming().keys().hasAll(['displayName', 'bestScore', 'bestStreak', 'totalPlayed', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['displayName', 'bestScore', 'bestStreak', 'totalPlayed', 'updatedAt']) &&
+                         isAlbumMember(albumId);
+        allow update: if isSignedIn() && isValidId(albumId) && isValidId(scoreUid) &&
+                         scoreUid == request.auth.uid &&
+                         isValidQuizScore(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bestScore', 'bestStreak', 'totalPlayed', 'updatedAt']) &&
+                         isAlbumMember(albumId);
+      }
+
+      // Couple bucket list (shared goals & dreams convertible into memories)
+      match /bucketList/{itemId} {
+        allow get: if isSignedIn() && isValidId(albumId) && isValidId(itemId) && isAlbumMember(albumId);
+        allow list: if isSignedIn() && isValidId(albumId) && isAlbumMember(albumId);
+        allow create: if isSignedIn() && isValidId(albumId) && isValidId(itemId) &&
+                         isValidBucketItem(incoming()) &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'title', 'note', 'category', 'emoji', 'completed',
+                           'completedDate', 'linkedMemoryId', 'authorUid',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'title', 'note', 'category', 'emoji', 'completed',
+                           'completedDate', 'linkedMemoryId', 'authorUid',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isAlbumMember(albumId);
+        allow update: if isSignedIn() && isValidId(albumId) && isValidId(itemId) &&
+                         isValidBucketItem(incoming()) &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'note', 'category', 'emoji', 'completed',
+                           'completedDate', 'linkedMemoryId', 'updatedAt'
+                         ]) &&
+                         isAlbumMember(albumId);
+        allow delete: if isSignedIn() && isValidId(albumId) && isValidId(itemId) && isAlbumMember(albumId);
+      }
+
+      // Shared partner message & photo for the Home Screen widget
+      match /widgetNote/current {
+        allow get: if isSignedIn() && isValidId(albumId) && isAlbumMember(albumId);
+        allow create: if isSignedIn() && isValidId(albumId) &&
+                         isValidWidgetNote(incoming()) &&
+                         incoming().senderUid == request.auth.uid &&
+                         (!('reactedByUid' in incoming()) || incoming().reactedByUid == '') &&
+                         incoming().keys().hasAll([
+                           'message', 'senderUid', 'senderName', 'photoDataUrl', 'mode', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'message', 'senderUid', 'senderName', 'photoDataUrl', 'mode',
+                           'reactionEmoji', 'reactedByUid', 'reactedByName', 'reactedAtMs', 'updatedAt'
+                         ]) &&
+                         isAlbumMember(albumId);
+        allow update: if isSignedIn() && isValidId(albumId) &&
+                         isValidWidgetNote(incoming()) &&
+                         isAlbumMember(albumId) &&
+                         (
+                           // Sender updates/sends a note (or resets to memory mode) and clears reaction
+                           (incoming().senderUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'message', 'senderUid', 'senderName', 'photoDataUrl', 'mode',
+                              'reactionEmoji', 'reactedByUid', 'reactedByName', 'reactedAtMs', 'updatedAt'
+                            ]) &&
+                            (!incoming().diff(existing()).affectedKeys().hasAny([
+                              'reactionEmoji', 'reactedByUid', 'reactedByName', 'reactedAtMs'
+                            ]) || (
+                              (!('reactionEmoji' in incoming()) || incoming().reactionEmoji == '') &&
+                              (!('reactedByUid' in incoming()) || incoming().reactedByUid == '') &&
+                              (!('reactedByName' in incoming()) || incoming().reactedByName == '') &&
+                              (!('reactedAtMs' in incoming()) || incoming().reactedAtMs == 0)
+                            ))) ||
+                           // Recipient sends a heart/reaction back without altering the message
+                           (existing().mode == 'note' &&
+                            existing().senderUid != request.auth.uid &&
+                            incoming().senderUid == existing().senderUid &&
+                            incoming().message == existing().message &&
+                            incoming().photoDataUrl == existing().photoDataUrl &&
+                            incoming().mode == existing().mode &&
+                            incoming().updatedAt == existing().updatedAt &&
+                            incoming().reactedByUid == request.auth.uid &&
+                            incoming().reactionEmoji is string && incoming().reactionEmoji.size() >= 1 && incoming().reactionEmoji.size() <= 16 &&
+                            incoming().reactedByName is string && incoming().reactedByName.size() >= 1 && incoming().reactedByName.size() <= 40 &&
+                            incoming().reactedAtMs is int && incoming().reactedAtMs > 0 &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'reactionEmoji', 'reactedByUid', 'reactedByName', 'reactedAtMs'
+                            ]))
+                         );
+        allow delete: if isSignedIn() && isValidId(albumId) && isAlbumMember(albumId);
+      }
+
+      // Daily couple photo challenge (stored separately from main gallery memories)
+      match /dailyChallenges/{dateKey} {
+        allow get: if isSignedIn() && isValidId(albumId) && isValidDateString(dateKey) && isAlbumMember(albumId);
+        allow list: if isSignedIn() && isValidId(albumId) && isAlbumMember(albumId);
+        allow create: if isSignedIn() && isValidId(albumId) && isValidDateString(dateKey) &&
+                         isValidDailyChallenge(incoming()) &&
+                         incoming().keys().hasAll([
+                           'promptId', 'promptTitle', 'promptEmoji',
+                           'ownerPhotoDataUrl', 'ownerCaption', 'ownerSubmittedAt',
+                           'partnerPhotoDataUrl', 'partnerCaption', 'partnerSubmittedAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'promptId', 'promptTitle', 'promptEmoji',
+                           'ownerPhotoDataUrl', 'ownerCaption', 'ownerSubmittedAt',
+                           'partnerPhotoDataUrl', 'partnerCaption', 'partnerSubmittedAt',
+                           'updatedAt'
+                         ]) &&
+                         isAlbumMember(albumId) &&
+                         (
+                           (albumData(albumId).ownerUid == request.auth.uid &&
+                            incoming().partnerPhotoDataUrl == '' &&
+                            incoming().partnerCaption == '' &&
+                            incoming().partnerSubmittedAt == 0) ||
+                           (albumData(albumId).partnerUid == request.auth.uid &&
+                            incoming().ownerPhotoDataUrl == '' &&
+                            incoming().ownerCaption == '' &&
+                            incoming().ownerSubmittedAt == 0)
+                         );
+        allow update: if isSignedIn() && isValidId(albumId) && isValidDateString(dateKey) &&
+                         isValidDailyChallenge(incoming()) &&
+                         isAlbumMember(albumId) &&
+                         incoming().promptId == existing().promptId &&
+                         incoming().promptTitle == existing().promptTitle &&
+                         incoming().promptEmoji == existing().promptEmoji &&
+                         (
+                           (albumData(albumId).ownerUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'ownerPhotoDataUrl', 'ownerCaption', 'ownerSubmittedAt', 'updatedAt'
+                            ])) ||
+                           (albumData(albumId).partnerUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'partnerPhotoDataUrl', 'partnerCaption', 'partnerSubmittedAt', 'updatedAt'
+                            ]))
+                         );
+        allow delete: if isSignedIn() && isValidId(albumId) && isValidDateString(dateKey) && isAlbumOwner(albumId);
+      }
+    }
+  }
+}

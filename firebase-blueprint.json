@@ -1,0 +1,470 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Metadata profil pengguna yang terhubung dengan album kenangan aktif.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID pemilik dokumen."
+        },
+        "albumId": {
+          "type": "string",
+          "description": "ID album kenangan yang terakhir dibuka (string kosong jika belum ada)."
+        },
+        "bgThemeId": {
+          "type": "string",
+          "description": "ID tema latar galeri pilihan pengguna (opsional, disinkronkan ke akun)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan profil (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["uid", "albumId", "createdAt", "updatedAt"]
+    },
+    "SavedBook": {
+      "title": "SavedBook",
+      "description": "Ringkasan buku kenangan yang tersimpan di akun pengguna.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Judul album kenangan."
+        },
+        "anniversaryDate": {
+          "type": "string",
+          "description": "Tanggal anniversary dalam format YYYY-MM-DD."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Kode undangan pasangan (4-12 karakter huruf besar/angka)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "partner"],
+          "description": "Peran pengguna di album tersebut."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu buku disimpan (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu buku terakhir diakses/diubah (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["title", "anniversaryDate", "inviteCode", "role", "createdAt", "updatedAt"]
+    },
+    "InviteCode": {
+      "title": "InviteCode",
+      "description": "Indeks kode undangan untuk bergabung ke album pasangan.",
+      "type": "object",
+      "properties": {
+        "albumId": {
+          "type": "string",
+          "description": "ID album yang terhubung dengan kode undangan ini."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "UID pembuat album."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan kode (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["albumId", "ownerUid", "createdAt"]
+    },
+    "Album": {
+      "title": "Album",
+      "description": "Album kenangan berdua untuk maksimal 2 akun Google.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Judul album kenangan."
+        },
+        "anniversaryDate": {
+          "type": "string",
+          "description": "Tanggal anniversary dalam format YYYY-MM-DD."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "UID pembuat album."
+        },
+        "partnerUid": {
+          "type": "string",
+          "description": "UID pasangan (string kosong jika belum bergabung)."
+        },
+        "ownerNickname": {
+          "type": "string",
+          "description": "Nama panggilan pembuat album."
+        },
+        "partnerNickname": {
+          "type": "string",
+          "description": "Nama panggilan pasangan."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "Kode undangan aktif."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu album dibuat (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu album diperbarui (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "title",
+        "anniversaryDate",
+        "ownerUid",
+        "partnerUid",
+        "ownerNickname",
+        "partnerNickname",
+        "inviteCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AlbumMember": {
+      "title": "AlbumMember",
+      "description": "Data keanggotaan akun Google di dalam sebuah album.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan anggota."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "partner"],
+          "description": "Peran anggota album."
+        },
+        "joinedWithCode": {
+          "type": "string",
+          "description": "Kode undangan yang digunakan saat bergabung."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu bergabung (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["displayName", "role", "joinedWithCode", "createdAt"]
+    },
+    "Memory": {
+      "title": "Memory",
+      "description": "Metadata foto kenangan beserta thumbnail terkompresi (data URL).",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Judul singkat foto kenangan."
+        },
+        "caption": {
+          "type": "string",
+          "description": "Cerita di balik foto kenangan."
+        },
+        "day": {
+          "type": "integer",
+          "description": "Tanggal hari kenangan (1-31, opsional / 0 untuk kenangan lama)."
+        },
+        "month": {
+          "type": "integer",
+          "description": "Bulan kenangan (1-12)."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Tahun kenangan (1990-2100)."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "Panggilan pengunggah foto."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Penanda kenangan favorit."
+        },
+        "reactions": {
+          "type": "object",
+          "description": "Peta reaksi emoji pasangan (uid -> emoji)."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID pengunggah foto."
+        },
+        "thumbDataUrl": {
+          "type": "string",
+          "description": "Thumbnail gambar terkompresi dalam format data URL base64."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu kenangan diunggah (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu kenangan diperbarui (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "title",
+        "caption",
+        "month",
+        "year",
+        "uploadedBy",
+        "favorite",
+        "authorUid",
+        "thumbDataUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemoryComment": {
+      "title": "MemoryComment",
+      "description": "Komentar pasangan pada sebuah foto kenangan.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "UID penulis komentar."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Panggilan penulis komentar."
+        },
+        "text": {
+          "type": "string",
+          "description": "Isi komentar (1-500 karakter)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu komentar dikirim (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["authorUid", "authorName", "text", "createdAt"]
+    },
+    "PhotoData": {
+      "title": "PhotoData",
+      "description": "Data foto ukuran penuh (format lama single data URL atau manifest chunk lossless tanpa kompresi).",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "UID pengunggah foto."
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "description": "Gambar tunggal dalam format data URL base64 (untuk file <= 650KB atau foto lama)."
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Jumlah potongan chunk jika foto disimpan lossless multi-dokumen (1-40)."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Tipe MIME asli file foto (image/jpeg, image/png, image/webp, image/heic, image/heif)."
+        },
+        "originalSize": {
+          "type": "integer",
+          "description": "Ukuran byte asli file foto tanpa kompresi."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan data foto (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["authorUid", "createdAt"]
+    },
+    "PhotoChunk": {
+      "title": "PhotoChunk",
+      "description": "Potongan byte asli foto dalam base64 agar resolusi asli terjaga utuh tanpa terkompresi.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "UID pengunggah foto."
+        },
+        "index": {
+          "type": "integer",
+          "description": "Urutan potongan chunk (0..chunkCount-1)."
+        },
+        "data": {
+          "type": "string",
+          "description": "Isi potongan byte foto dalam format base64."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu unggah chunk (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["authorUid", "index", "data", "createdAt"]
+    },
+    "StreakState": {
+      "title": "StreakState",
+      "description": "Status Api Streak unggahan foto harian pasangan.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "description": "Jumlah hari streak beruntun saat ini."
+        },
+        "longest": {
+          "type": "integer",
+          "description": "Rekor streak terpanjang."
+        },
+        "lastCompletedDate": {
+          "type": "string",
+          "description": "Tanggal terakhir keduanya mengunggah foto (YYYY-MM-DD)."
+        },
+        "ownerLastDate": {
+          "type": "string",
+          "description": "Tanggal unggahan terakhir pemilik album (YYYY-MM-DD)."
+        },
+        "partnerLastDate": {
+          "type": "string",
+          "description": "Tanggal unggahan terakhir pasangan (YYYY-MM-DD)."
+        },
+        "recentDates": {
+          "type": "array",
+          "description": "Daftar hingga 7 tanggal terakhir streak selesai (YYYY-MM-DD)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan streak terakhir (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "count",
+        "longest",
+        "lastCompletedDate",
+        "ownerLastDate",
+        "partnerLastDate",
+        "recentDates",
+        "updatedAt"
+      ]
+    },
+    "SpecialDate": {
+      "title": "SpecialDate",
+      "description": "Tanggal spesial pasangan untuk hitung mundur (ultah, anniversary, kencan pertama).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Judul tanggal spesial (1-60 karakter)." },
+        "day": { "type": "integer", "description": "Hari tanggal spesial (1-31)." },
+        "month": { "type": "integer", "description": "Bulan tanggal spesial (1-12)." },
+        "year": { "type": "integer", "description": "Tahun (0 jika tidak dicantumkan, atau 1900-2100)." },
+        "emoji": { "type": "string", "description": "Emoji ikon tanggal spesial." },
+        "repeatYearly": { "type": "boolean", "description": "Ulangi hitung mundur setiap tahun." },
+        "authorUid": { "type": "string", "description": "UID pembuat entri." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Waktu dibuat." }
+      },
+      "required": ["title", "day", "month", "year", "emoji", "repeatYearly", "authorUid", "createdAt"]
+    },
+    "QuizScore": {
+      "title": "QuizScore",
+      "description": "Rekor skor tertinggi kuis Tebak Kenangan milik setiap anggota album.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "description": "Panggilan pemain." },
+        "bestScore": { "type": "integer", "description": "Skor tertinggi dalam satu ronde." },
+        "bestStreak": { "type": "integer", "description": "Jawaban benar beruntun tertinggi." },
+        "totalPlayed": { "type": "integer", "description": "Jumlah ronde kuis yang telah diselesaikan." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Waktu pembaruan skor." }
+      },
+      "required": ["displayName", "bestScore", "bestStreak", "totalPlayed", "updatedAt"]
+    },
+    "WidgetNote": {
+      "title": "WidgetNote",
+      "description": "Pesan dan foto aktif untuk widget Pesan Pasangan beserta reaksi balik pembaca.",
+      "type": "object",
+      "properties": {
+        "message": { "type": "string", "description": "Isi pesan singkat (maks 220 karakter)." },
+        "senderUid": { "type": "string", "description": "UID pengirim pesan." },
+        "senderName": { "type": "string", "description": "Nama panggilan pengirim." },
+        "photoDataUrl": { "type": "string", "description": "Foto terkompresi data URL base64 (opsional)." },
+        "mode": { "type": "string", "enum": ["note", "memory"], "description": "Mode aktif widget." },
+        "reactionEmoji": { "type": "string", "description": "Emoji reaksi balik pasangan (mis. ❤️)." },
+        "reactedByUid": { "type": "string", "description": "UID pasangan yang mengirim reaksi." },
+        "reactedByName": { "type": "string", "description": "Nama panggilan pasangan yang bereaksi." },
+        "reactedAtMs": { "type": "integer", "description": "Waktu reaksi dalam milidetik epoch (0 jika belum)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Waktu pesan dikirim/diubah." }
+      },
+      "required": ["message", "senderUid", "senderName", "photoDataUrl", "mode", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna pribadi berisi albumId terakhir yang dibuka."
+    },
+    "/users/{userId}/books/{albumId}": {
+      "schema": { "$ref": "#/entities/SavedBook" },
+      "description": "Daftar buku kenangan yang tersimpan pada akun pengguna."
+    },
+    "/inviteCodes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCode" },
+      "description": "Pemetaan kode undangan ke ID album."
+    },
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/Album" },
+      "description": "Dokumen utama album pasangan."
+    },
+    "/albums/{albumId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/AlbumMember" },
+      "description": "Catatan keanggotaan akun Google dalam album."
+    },
+    "/albums/{albumId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/Memory" },
+      "description": "Daftar kenangan beserta thumbnail."
+    },
+    "/albums/{albumId}/memories/{memoryId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/MemoryComment" },
+      "description": "Komentar pasangan pada tiap foto kenangan."
+    },
+    "/albums/{albumId}/photoData/{memoryId}": {
+      "schema": { "$ref": "#/entities/PhotoData" },
+      "description": "Foto resolusi penuh (single doc atau manifest chunk lossless)."
+    },
+    "/albums/{albumId}/photoData/{memoryId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PhotoChunk" },
+      "description": "Potongan byte asli foto lossless (base64)."
+    },
+    "/albums/{albumId}/streak/current": {
+      "schema": { "$ref": "#/entities/StreakState" },
+      "description": "Status api streak harian pasangan."
+    },
+    "/albums/{albumId}/specialDates/{dateId}": {
+      "schema": { "$ref": "#/entities/SpecialDate" },
+      "description": "Daftar tanggal spesial & countdown pasangan."
+    },
+    "/albums/{albumId}/quizScores/{scoreUid}": {
+      "schema": { "$ref": "#/entities/QuizScore" },
+      "description": "Rekor skor tertinggi kuis Tebak Kenangan per anggota album."
+    },
+    "/albums/{albumId}/widgetNote/current": {
+      "schema": { "$ref": "#/entities/WidgetNote" },
+      "description": "Pesan & foto terbaru widget Pesan Pasangan beserta reaksi balik."
+    }
+  }
+}

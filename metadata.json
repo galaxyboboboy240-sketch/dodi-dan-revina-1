@@ -1,0 +1,6 @@
+{
+  "name": "Our Memories",
+  "description": "Galeri kenangan berdua dengan album pasangan, hitung hari anniversary, api streak harian, filter linimasa, tema latar pastel, dan kunci PIN lokal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

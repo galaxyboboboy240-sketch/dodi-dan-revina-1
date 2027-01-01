@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_item_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="12dp">
+
+    <!-- Left photo frame -->
+    <FrameLayout
+        android:id="@+id/widget_item_photo_container"
+        android:layout_width="112dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_photo_frame"
+        android:minHeight="104dp"
+        android:padding="2dp">
+
+        <ImageView
+            android:id="@+id/widget_item_photo_placeholder"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/app_name"
+            android:src="@drawable/ic_widget_heart" />
+
+        <ImageView
+            android:id="@+id/widget_item_photo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/app_name"
+            android:scaleType="centerCrop" />
+    </FrameLayout>
+
+    <!-- Right editorial content (leaves top-right space for refresh button and bottom space for static pills) -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:id="@+id/widget_item_badge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingEnd="34dp"
+            android:text="📸 Kenangan"
+            android:textColor="#FF9F4B5D"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_item_title"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="3dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:lineSpacingExtra="1dp"
+            android:maxLines="2"
+            android:text="Kenangan Kita"
+            android:textColor="#FF3A2D28"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_item_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Ketuk untuk buka galeri kenangan"
+            android:textColor="#FF7E6B64"
+            android:textSize="10sp" />
+    </LinearLayout>
+</LinearLayout>
